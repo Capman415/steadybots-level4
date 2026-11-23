@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// v14.5.29: Label Room title sign fits, BOXES SHIPPED slots don't overlap the count, stamp arm clear of POINTS, OK! centered and legible
+// v14.5.30: Label Room title sign fits, BOXES SHIPPED slots don't overlap the count, stamp arm clear of POINTS, OK! centered and legible
 'use strict';
 const fs=require('fs'),path=require('path');
 const {createCanvas,GlobalFonts}=require(process.env.CV||'/opt/sand/sand-host/node_modules/@napi-rs/canvas');
@@ -9,11 +9,11 @@ const lbl=read('js/rooms/label.js'),eng=read('js/engine.js');
 let fails=0;const ok=(c,m)=>{if(!c){fails++;console.error('FAIL',m)}else console.log('ok',m)};
 
 const ver=JSON.parse(read('version.json'));
-ok(ver.version==='v14.5.29'&&ver.build==='1794301529','version.json is v14.5.29 / 1794301529');
-ok(/BB\.VERSION='v14.5.29'/.test(eng),'BB.VERSION synced');
-ok((read('index.html').match(/1794301529/g)||[]).length>=2,'index.html build synced');
-ok(/bb-1794301529/.test(read('sw.js')),'sw cache bumped');
-ok(/BB\.VERSION\s*=\s*['\"]v14.5.29['\"]/.test(read('js-legacy/engine.js')),'js-legacy engine version synced');
+ok(ver.version==='v14.5.30'&&ver.build==='1794301530','version.json is v14.5.30 / 1794301530');
+ok(/BB\.VERSION='v14.5.30'/.test(eng),'BB.VERSION synced');
+ok((read('index.html').match(/1794301530/g)||[]).length>=2,'index.html build synced');
+ok(/bb-1794301530/.test(read('sw.js')),'sw cache bumped');
+ok(/BB\.VERSION\s*=\s*['\"]v14.5.30['\"]/.test(read('js-legacy/engine.js')),'js-legacy engine version synced');
 
 // ----- LABEL ROOM sign -----
 const bake=lbl.slice(lbl.indexOf('bake()'), lbl.indexOf('// beat clock'));
@@ -97,5 +97,5 @@ for(const [n,L,cw] of [[3,4,400],[4,4,340],[3,6,470]]){
 
 ok(/BB\.MENU_BTN=\{x:28,y:26,s:72\}/.test(read('js/art.js')),'hamburger stays top-left');
 
-if(fails){console.error(fails+' v14.5.29 test(s) failed');process.exit(1)}
-console.log('v14.5.29 tests OK');
+if(fails){console.error(fails+' v14.5.30 test(s) failed');process.exit(1)}
+console.log('v14.5.30 tests OK');

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// v14.5.29 offline Label Room previews (before + after). Not a live GUI / mic recording.
+// v14.5.30 offline Label Room previews (before + after). Not a live GUI / mic recording.
 'use strict';
 const fs=require('fs'),path=require('path');
 const {createCanvas,loadImage,GlobalFonts}=require(process.env.CV||'/opt/sand/sand-host/node_modules/@napi-rs/canvas');
 const ROOT=path.join(__dirname,'..');
-const OUT=process.argv[2]||'/workspace/previews/v14.5.29';
+const OUT=process.argv[2]||'/workspace/previews/v14.5.30';
 fs.mkdirSync(path.join(OUT,'before'),{recursive:true});
 fs.mkdirSync(path.join(OUT,'after'),{recursive:true});
 fs.mkdirSync(path.join(OUT,'final'),{recursive:true});
@@ -278,7 +278,7 @@ async function main(){
   sg.drawImage(before,0,0,1920,1080,0,0,940,528);
   sg.drawImage(after0,0,0,1920,1080,980,0,940,528);
   text(sg,'BEFORE v14.5.28',470,560,36,'#ffe066',{font:'Rammetto One',stroke:5});
-  text(sg,'AFTER v14.5.29',1450,560,36,'#6ee678',{font:'Rammetto One',stroke:5});
+  text(sg,'AFTER v14.5.30',1450,560,36,'#6ee678',{font:'Rammetto One',stroke:5});
   save(strip,'final/before_after_compare.png');
 }
 main().catch(e=>{console.error(e);process.exit(1)});
