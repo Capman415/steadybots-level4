@@ -23,10 +23,10 @@ ok(/tire\?62\*P\.sc/.test(d),'ground-contact and toward-camera growth offset unc
 ok(!/roundRect\(-14,-62,56,124/.test(d),'no hanging 56x124 slab');
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'../version.json'),'utf8'));
-ok(ver.version==='v14.5.30'&&ver.build==='1794301530','version.json is v14.5.30 / 1794301530');
-ok(/BB\.VERSION='v14\.5\.30'/.test(fs.readFileSync(path.join(__dirname,'../js/engine.js'),'utf8')),'engine version synced');
-ok((fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/1794301530/g)||[]).length>=2,'index.html build synced');
-ok(/bb-1794301530/.test(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8')),'sw cache synced');
+ok(ver.version==='v14.5.31'&&ver.build==='1794301531','version.json is v14.5.31 / 1794301531');
+ok(/BB\.VERSION='v14\.5\.31'/.test(fs.readFileSync(path.join(__dirname,'../js/engine.js'),'utf8')),'engine version synced');
+ok((fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/1794301531/g)||[]).length>=2,'index.html build synced');
+ok(/bb-1794301531/.test(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8')),'sw cache synced');
 
 // keep prior behavior
 ok(/no extra hand motion/.test(d)&&!/sx=jx\+sd\*/.test(d),'6-7 still has no extra hands');

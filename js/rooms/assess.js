@@ -1,5 +1,7 @@
 // v14.5.7 Boss-gate assessment: 8 checks (follow-along pulse + vocab + hear/pick). Pass 6/8 unlocks Delivery.
 // Class answers together. Timing/choice only — never student audio. Manual override logged distinctly.
+// v14.5.31: optional READ IT ALOUD cards (Teacher > Read-aloud check, or ?read=1) replace the last 2 rhythm matches:
+// the class reads a 4-beat card (ta / ti-ti / tika-tika / rest) aloud after a count-in; js/readaloud.js scores syllable timing.
 'use strict';
 (()=>{let ctx=BB.ctx;BB._sw.push(g=>ctx=g);const COL=BB.COL,W=BB.W,H=BB.H,{clamp,lerp,ease}=BB,R=BB.R;
 BB.VO_LINES=(BB.VO_LINES||[]).concat([
@@ -79,6 +81,11 @@ const WORDINGS={
   {id:'allegro-v2',prompt:'ALLEGRO is a tempo that is…',choices:[{k:'fast',lab:'FAST / lively'},{k:'slow',lab:'SLOW / dragging'},{k:'soft',lab:'SOFT'}],ans:'fast'},
   {id:'allegro-v3',prompt:'If the music says ALLEGRO, you should play…',choices:[{k:'fast',lab:'FAST / lively'},{k:'loud',lab:'LOUD only'},{k:'walk',lab:'WALKING pace'}],ans:'fast'}
  ],
+ read:[
+  {id:'read-v1',prompt:'READ IT ALOUD: say this rhythm after the 4 clicks!'},
+  {id:'read-v2',prompt:'Use your VOICE: read the rhythm after the count-in.'},
+  {id:'read-v3',prompt:'Say the rhythm out loud — wait for the 4 clicks first.'}
+ ],
  hear:[
   {id:'hear-v1',prompt:'Listen, then tap the matching rhythm.'},
   {id:'hear-v2',prompt:'Which rhythm did you hear?'},
@@ -89,7 +96,9 @@ const WORDINGS={
 function mulberry32(a){return function(){let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function shuf(a,rnd){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function pick(a,rnd){return a[Math.floor(rnd()*a.length)]}
-function buildAssess(seed){
+/* v14.5.31 read-aloud cards: ta, ti-ti, tika-tika and rest only (no ta-a / whole notes) */
+const READ_NEED=.75,READ_POOL=POOL.filter(p=>p.seq.every(k=>'qesr'.indexOf(k)>=0)&&p.seq.some(k=>k!=='r'));
+function buildAssess(seed,opts){
   const rnd=mulberry32((seed>>>0)||1),qs=[];
   const fv=pick(WORDINGS.follow,rnd);
   qs.push({id:'as_pulse',topic:'steady-beat',room:'assess',kind:'follow',prompt:fv.prompt,variantId:fv.id,bpm:92,countIn:4,practice:4,n:8,need:.625});
@@ -108,9 +117,19 @@ function buildAssess(seed){
       prompt:pv.prompt,variantId:pv.id,seq:tgt.seq,rhythmId:tgt.id,
       choices:opts.map(p=>({k:p.id,lab:p.seq})),ans:tgt.id});
   });
+  if(opts&&opts.read){/* swap the last n rhythm matches for read-aloud cards; card 2 always has tika-tika */
+    const n=Math.max(1,Math.min(2,(opts.read|0)||2)),keep=new Set(qs.filter(q=>q.kind==='hearPick').slice(0,4-n).map(q=>q.rhythmId));
+    const plain=shuf(READ_POOL.filter(p=>!keep.has(p.id)&&p.seq.indexOf('s')<0),rnd),tika=shuf(READ_POOL.filter(p=>!keep.has(p.id)&&p.seq.indexOf('s')>=0),rnd);
+    const picks=n===1?[tika[0]]:[plain[0],tika[0]];
+    qs.splice(qs.length-n,n,...picks.map((tgt,i)=>{const v=pick(WORDINGS.read,rnd);
+      return{id:'as_read'+(i+1),topic:'read-aloud',room:'assess',kind:'readAloud',bpm:92,countIn:4,prompt:v.prompt,variantId:v.id,seq:tgt.seq,rhythmId:tgt.id,need:READ_NEED}}));
+  }
   return qs;
 }
-BB.buildAssess=buildAssess;BB._rhythmPool=POOL;BB._assessWordings=WORDINGS;
+BB.buildAssess=buildAssess;BB._rhythmPool=POOL;BB._assessWordings=WORDINGS;BB._readPool=READ_POOL;
+/* teacher toggle (saved per device); ?read=1 / ?read=0 overrides for a session */
+BB.readAloudOn=()=>{try{const q=new URLSearchParams(location.search).get('read');if(q==='1'||q==='0')return q==='1';return localStorage.getItem('bb_readaloud')==='1'}catch(e){return false}};
+BB.toggleReadAloud=()=>{try{localStorage.setItem('bb_readaloud',BB.readAloudOn()?'0':'1')}catch(e){}};
 
 
 /* assessment log: numbers/choices only, never audio */
@@ -130,11 +149,13 @@ BB.buildAssess=buildAssess;BB._rhythmPool=POOL;BB._assessWordings=WORDINGS;
   startRun(){const i=curRun();sess[i].open=1;sess[i].correct=0;sess[i].total=0;sess[i].passed=0;dirty=1;return sess[i]},
   add(o){try{const i=curRun(),S=sess[i],ms=v=>v==null||v===''||isNaN(+v)?'':Math.round(+v*1000);
    /* row: ts, sessIdx, qid, room/topic, ok, choice/response, offset_ms, ver, beat_i, topic, matched, expected, thr_early_ms, thr_late_ms, manual, offs_pipe */
-   ev.push([Math.round(Date.now()/100)-T0,i,o.qid||'',o.room||o.topic||'',o.ok?1:0,o.choice||'',ms(o.ms),BB.VERSION||'',o.i??'',o.topic||'',o.matched??'',o.expected??'',ms(o.thrEarly),ms(o.thrLate),o.manual?1:0,o.offs||'',o.rhythmId||'',o.variantId||'']);
+   ev.push([Math.round(Date.now()/100)-T0,i,o.qid||'',o.room||o.topic||'',o.ok?1:0,o.choice||'',ms(o.ms),BB.VERSION||'',o.i??'',o.topic||'',o.matched??'',o.expected??'',ms(o.thrEarly),ms(o.thrLate),o.manual?1:0,o.offs||'',o.rhythmId||'',o.variantId||'',
+    /* v14.5.31 read-aloud evidence (numbers only): beat marks G/R, reasons, syllables heard, extras, vowel info, stars */
+    o.read?o.read.beats.map(b=>b.ok?'G':'R').join(''):'',o.read?o.read.beats.map(b=>b.why||'ok').join('|'):'',o.read?o.read.heard:'',o.read?o.read.extra:'',o.read&&o.read.vowelN?o.read.vowelOk+'/'+o.read.vowelN:'',o.read?o.read.stars:'',o.read?o.read.latMs+' '+o.read.latSrc:'']);
    if(ev.length>CAP)ev.splice(0,ev.length-CAP);S.total++;if(o.ok)S.correct++;dirty=1}catch(e){}},
   finish(passed){const i=curRun();sess[i].open=0;sess[i].passed=passed?1:0;sess[i].ver=BB.VERSION||'';dirty=1;save()},
-  csv(){save();return 'session_id,date,day,class,grade,timestamp,q_id,room,topic,correct,choice,offset_ms,matched,expected,thr_early_ms,thr_late_ms,manual,offsets_ms,app_version,beat_index,rhythm_id,variant_id\n'+ev.map(r=>{const S=sess[r[1]]||{};
-   return[S.id||'',S.date||'',S.day||'',S.cls||'',S.grade||'',r[0]?new Date((r[0]+T0)*100).toISOString():'',r[2],r[3],r[9]||'',r[4],r[5],r[6],r[10],r[11],r[12],r[13],r[14],r[15],r[7],r[8],r[16]||'',r[17]||''].map(qcsv).join(',')}).join('\n')},
+  csv(){save();return 'session_id,date,day,class,grade,timestamp,q_id,room,topic,correct,choice,offset_ms,matched,expected,thr_early_ms,thr_late_ms,manual,offsets_ms,app_version,beat_index,rhythm_id,variant_id,read_beats,read_reasons,read_heard,read_extra,read_vowel_info,read_stars,read_latency_ms\n'+ev.map(r=>{const S=sess[r[1]]||{};
+   return[S.id||'',S.date||'',S.day||'',S.cls||'',S.grade||'',r[0]?new Date((r[0]+T0)*100).toISOString():'',r[2],r[3],r[9]||'',r[4],r[5],r[6],r[10],r[11],r[12],r[13],r[14],r[15],r[7],r[8],r[16]||'',r[17]||'',r[18]??'',r[19]??'',r[20]??'',r[21]??'',r[22]??'',r[23]??'',r[24]??''].map(qcsv).join(',')}).join('\n')},
   summaryCsv(){save();return 'session_id,date,day,class,grade,correct,total,passed,app_version\n'+sess.map(S=>[S.id||'',S.date||'',S.day||'',S.cls||'',S.grade||'',S.correct||0,S.total||0,S.passed?1:0,S.ver||''].map(qcsv).join(',')).join('\n')},
   download(){dl(BB.assessLog.csv(),'beatbots_assess_'+dstr(new Date())+'.csv')},
   downloadSummary(){dl(BB.assessLog.summaryCsv(),'beatbots_assess_summary_'+dstr(new Date())+'.csv')},
@@ -185,41 +206,101 @@ class FollowPulse{constructor(o={}){this.bpm=o.bpm||92;this.spb=60/this.bpm;this
     if(msg)BB.text(msg,cx,y-130,40,ph==='score'?COL.green:COL.yellow,{font:'Rammetto One',stroke:7});
     BB.text('Clap with the lights — 8 steady ta beats.',cx,y+130,24,'#cfe8e2',{stroke:4})}}
 
+/* v14.5.31 READ IT ALOUD: 4 count-in clicks → class reads the card (no clicks or music while reading, so the mic hears
+   only voices) → per-beat green/red + stars. js/readaloud.js does the listening; nothing is recorded. */
+const RA_WHY={early:'a bit early',late:'a bit late',missed:'missed one','extra sound':'extra sound','talked in rest':'shh — rest!'};
+class ReadAloudQ{constructor(o={}){this.seq=o.seq;this.bpm=o.bpm||92;this.spb=60/this.bpm;this.countIn=o.countIn||4;this.need=o.need||READ_NEED;this.onDone=o.onDone;
+  this.tol=BB.assessTol(this.spb);this.lat=(window.GroupGate&&GroupGate.lat)||0;this.done=false;this.res=null;this.next=0;
+  this.live=!!(window.ReadAloud&&BB.mic&&BB.mic.ok&&!o.noMic&&ReadAloud.Live.start());
+  this.state=this.live?'run':'nomic';
+  this.t0=BB.ac.currentTime+.7+this.countIn*this.spb;/* game-clock time of beat 1 of the reading */
+  BB.groove&&BB.groove.stop();BB.mic&&BB.mic.take&&BB.mic.take()}
+  beatNowV(){return(BB.ac.currentTime-(BB.visLat?BB.visLat():0)-this.t0)/this.spb}
+  update(dt){if(this.done)return;const ac=BB.ac,spb=this.spb;
+    if(this.state==='run'){
+      while(this.next<this.countIn){const t=this.t0-(this.countIn-this.next)*spb;if(t>ac.currentTime+.12)break;BB.sfx.tick(t,this.next===0,.9);this.next++}
+      const b=(ac.currentTime-this.t0)/spb;BB.listening=b>-.5&&b<this.seq.length+.3?2:0;
+      BB.mic&&BB.mic.take&&BB.mic.take();/* the clap detector's onsets are not used here */
+      if(ac.currentTime>this.t0+this.seq.length*spb+.45+this.lat)this.scoreNow()}
+    if(this.state==='result'&&BB.t>this.resEnd)this.finish(false)}
+  scoreNow(){const L=window.ReadAloud&&ReadAloud.Live,F=L&&L.frames();L&&L.stop();BB.listening=0;let r=null;
+    try{if(F&&F.t.length>20){/* prefer the count-in clicks as heard by this mic (same clock); else the clap-tuned latency */
+      const tl=ReadAloud.Core.tickLat(F,[...Array(this.countIn)].map((_,i)=>this.t0-(this.countIn-i)*this.spb));if(tl){this.lat=tl.lat;this.latSrc='clicks'}else this.latSrc='groupgate';
+      r=ReadAloud.Core.score(F,{t0:this.t0,spb:this.spb,seq:this.seq,tol:this.tol,lat:this.lat});r.latMs=Math.round(this.lat*1000);r.latSrc=this.latSrc}}catch(e){r=null}
+    if(!r){this.state='nomic';return}
+    this.setResult(r)}
+  setResult(r){this.res=r;this.state='result';this.resEnd=BB.t+3.6;const good=r.frac>=this.need;
+    BB.sfx[good?'ding':'wobble']&&BB.sfx[good?'ding':'wobble']()}
+  finish(manual,mok){if(this.done)return;this.done=true;window.ReadAloud&&ReadAloud.Live.stop();BB.listening=0;const r=this.res;
+    if(manual||!r){this.onDone&&this.onDone({ok:!!mok,manual:true,matched:'',expected:'',offs:'',thrEarly:this.tol.early,thrLate:this.tol.late,read:null});return}
+    this.onDone&&this.onDone({ok:r.frac>=this.need,manual:false,matched:r.matched,expected:r.expected,thrEarly:this.tol.early,thrLate:this.tol.late,read:r,
+      offs:r.exp.map(e=>e.hit?Math.round(e.off*1000):'').join('|')})}
+  star(x,y,R0,on){ctx.save();ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?R0*.45:R0;ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}ctx.closePath();
+    ctx.fillStyle=on?'#ffd23a':'rgba(255,255,255,.14)';ctx.fill();ctx.lineWidth=5;ctx.strokeStyle=on?'#7a4a00':'rgba(255,255,255,.35)';ctx.stroke();ctx.restore()}
+  draw(cx){const seq=this.seq,L=seq.length,bw=1180,bh=300,x=cx-bw/2,y=375,C=R.CHOICE,inX=x+C.pad+C.side,beatW=(bw-2*(C.pad+C.side))/L;
+    BB.rrect(x,y,bw,bh,28,'#f7f0dc','#3a2a12',4);
+    R.rhythmCard(x,y,bw,bh,seq,{ink:'#19191f',s:R.choiceScale({bw})});
+    const ph=this.state,bn=this.beatNowV(),ly=y+bh+22;
+    for(let i=0;i<L;i++){const bx=inX+i*beatW+8,w=beatW-16;let col='rgba(255,255,255,.18)';
+      if(ph==='run'&&bn>=0&&Math.floor(bn)===i)col=COL.yellow;
+      if(ph==='result'){const b=this.res.beats[i];col=b.ok?COL.green:'#ff6a5a'}
+      BB.rrect(bx,ly,w,34,17,col,'#fff',2);
+      if(ph==='result'){const b=this.res.beats[i];BB.text(b.ok?'✓':(RA_WHY[b.why]||'try again'),bx+w/2,ly+70,b.ok?40:28,b.ok?COL.green:'#ffb0a6',{font:'Rammetto One',stroke:5,maxW:w})}}
+    let msg='',mc=COL.yellow;
+    if(ph==='run'){if(bn<-this.countIn+.0)msg='Get ready…';else if(bn<0)msg='Get ready… '+Math.max(1,Math.ceil(-bn));else if(bn<L)msg='READ IT OUT LOUD!',mc=COL.green;else msg='Listening…'}
+    if(msg)BB.text(msg,cx,y-42,40,mc,{font:'Rammetto One',stroke:7});
+    if(ph==='run')BB.text('Wait for 4 clicks, then say it — the clicks stop so the mic can hear you.',cx,ly+90,24,'#cfe8e2',{stroke:4,maxW:1500});
+    if(ph==='result'){const r=this.res;for(let i=0;i<3;i++)this.star(cx-110+i*110,ly+142,40,i<r.stars);
+      BB.text(r.frac>=1?'PERFECT READING!':r.frac>=this.need?'GREAT READING!':'Almost — keep practicing!',cx,y-42,40,r.frac>=this.need?COL.green:COL.yellow,{font:'Rammetto One',stroke:7});
+      let note='';if(r.heard===0&&r.nonVoice>=2)note='That sounded like claps — use your VOICE!';else if(r.heard===0)note="I didn't hear any words — try a bit louder!";
+      else if(r.vowelN)note='Word check (info only): ta / ti sounds '+r.vowelOk+' of '+r.vowelN;
+      if(note)BB.text(note,cx,ly+208,24,'#cfe8e2',{stroke:4,maxW:1500})}
+    if(ph==='nomic'){BB.text('Mic is off — teacher decides:',cx,ly+70,30,COL.yellow,{stroke:5});
+      BB.button(cx-470,ly+100,440,90,'THEY READ IT',{style:'green',size:32,id:'asrok',onClick:()=>this.finish(true,true)});
+      BB.button(cx+30,ly+100,440,90,'NOT YET',{style:'cream',size:32,id:'asrno',onClick:()=>this.finish(true,false)})}}}
+
 class AssessRoom{constructor(o={}){this.o=o}
-  enter(){this.howTo={title:'CHECKPOINT',steps:['The class answers together — not a one-kid test.','Follow the beat, or pick the matching rhythm.','Get enough right to unlock Static Jr.','No mic? Use Manual Override.'],words:''};this.qi=0;this.score=0;this.state='intro';this.st=BB.t;this.cb=null;this.fp=null;this.flash=null;this.picked=null;this.seed=(this.o&&this.o.seed!=null)?(this.o.seed>>>0):((Date.now()^((Math.random()*1e9)|0))>>>0);this.deck=buildAssess(this.seed);this.run=BB.assessLog.startRun();
+  enter(){this.howTo={title:'CHECKPOINT',steps:['The class answers together — not a one-kid test.','Follow the beat, pick the matching rhythm, or read it aloud.','Get enough right to unlock Static Jr.','No mic? Use Manual Override.'],words:''};this.qi=0;this.score=0;this.state='intro';this.st=BB.t;this.cb=null;this.fp=null;this.flash=null;this.picked=null;this.seed=(this.o&&this.o.seed!=null)?(this.o.seed>>>0):((Date.now()^((Math.random()*1e9)|0))>>>0);this.deck=buildAssess(this.seed,{read:BB.readAloudOn&&BB.readAloudOn()?2:0});this.run=BB.assessLog.startRun();
     BB.groove&&BB.groove.start(96,'pack');BB.mic&&BB.mic.take&&BB.mic.take();
     this.voEnd=BB.t+(BB.say('as_intro')||2.5)+.3;window.__as=this;
     if(this.o.auto||BB.debug)setTimeout(()=>BB.scene===this&&this.state==='intro'&&this.beginQ(),900)}
-  exit(){this.cb=null;this.fp=null}
-  beginQ(){this.cb=null;this.fp=null;this.picked=null;this.flash=null;this.hearPlayed=0;this.state='q';this.st=BB.t;this.Q=this.deck[this.qi];
+  exit(){this.cb=null;this.fp=null;if(this.ra){this.ra.done=true;this.ra=null}window.ReadAloud&&ReadAloud.Live.stop()}
+  beginQ(){this.cb=null;this.fp=null;this.ra=null;this.picked=null;this.flash=null;this.hearPlayed=0;this.state='q';this.st=BB.t;this.Q=this.deck[this.qi];
     if(this.Q.kind==='follow')this.startFollow();
+    if(this.Q.kind==='readAloud')this.startRead();
     if(this.Q.kind==='hearPick'){this.state='hear';this.st=BB.t;this.playHear()}}
   playHear(){const seq=this.Q.seq,spb=60/(this.Q.bpm||88),t0=BB.ac.currentTime+.35;seq.forEach((k,i)=>{let b=0;for(let j=0;j<i;j++)b+=R.BEATS[seq[j]];const t=t0+b*spb;(R.SUB[k]||[0]).forEach(f=>BB.sfx.block(t+f*spb))});
     this.hearEnd=BB.t+seq.reduce((a,k)=>a+R.BEATS[k],0)*spb+.6}
   startFollow(){const Q=this.Q;this.fp=new FollowPulse({bpm:Q.bpm,n:Q.n,countIn:Q.countIn,practice:Q.practice,need:Q.need,onDone:r=>this.followDone(r)});this.state='follow'}
+  startRead(){const Q=this.Q;this.ra=new ReadAloudQ({seq:Q.seq,bpm:Q.bpm,countIn:Q.countIn,need:Q.need,onDone:r=>this.readDone(r)});this.state='read'}
+  readDone(r){this.ra=null;BB.groove&&BB.groove.start(96,'pack');const rd=r.read;
+    this.grade(r.ok,r.manual?'manual-override':'read:'+rd.okBeats+'/'+rd.nBeats,{matched:r.matched,expected:r.expected,offs:r.offs,thrEarly:r.thrEarly,thrLate:r.thrLate,manual:r.manual,ms:null,read:rd})}
   followDone(r){this.fp=null;this.grade(r.ok,r.manual?'manual-override':'follow:'+r.matched+'/'+r.expected,{
     matched:r.matched,expected:r.expected,offs:r.offs,thrEarly:r.thrEarly,thrLate:r.thrLate,manual:r.manual,ms:null})}
-  grade(ok,choice,perf){if(this.state==='graded'||this.state==='end')return;this.state='graded';this.st=BB.t;this.lastOk=ok;if(ok)this.score++;
+  grade(ok,choice,perf){if(this.state==='graded'||this.state==='end')return;
+    if(this.ra){this.ra.done=true;this.ra=null;window.ReadAloud&&ReadAloud.Live.stop();BB.listening=0;BB.groove&&BB.groove.start(96,'pack')}/* SKIP during a read-aloud */
+   this.state='graded';this.st=BB.t;this.lastOk=ok;if(ok)this.score++;
     const Q=this.Q,p=perf||{};
     BB.assessLog.add({qid:Q.id,room:Q.room,topic:Q.topic,ok,choice:choice||'',ms:p.ms,matched:p.matched,expected:p.expected,
-      thrEarly:p.thrEarly,thrLate:p.thrLate,manual:!!p.manual,offs:p.offs||'',rhythmId:Q.rhythmId||'',variantId:Q.variantId||''});
+      thrEarly:p.thrEarly,thrLate:p.thrLate,manual:!!p.manual,offs:p.offs||'',rhythmId:Q.rhythmId||'',variantId:Q.variantId||'',read:p.read||null});
     BB.sfx[ok?'ding':'wobble']();BB.burst(W/2,420,ok?28:10,{cols:ok?['#6ee678','#ffe066','#fff']:['#c8b49a'],kind:ok?'star':'dust',size:ok?14:12,speed:ok?700:200});
     setTimeout(()=>{if(BB.scene!==this)return;this.qi++;if(this.qi>=TOTAL)this.finish();else{if(BB.say)BB.say('as_next',{overlap:true,nocap:true});this.beginQ()}},ok?900:1100)}
   finish(){const passed=this.score>=PASS;this.state='end';this.st=BB.t;this.passed=passed;BB.assessLog.finish(passed);
     BB.assessUnlocked=!!passed;try{if(passed)localStorage.setItem('bb_assess_ok','1')}catch(e){}
     BB.say(passed?'as_pass':'as_fail');BB.sfx[passed?'fanfare':'wobble']()}
   goBoss(){BB.assessUnlocked=1;BB.go(new BB.DeliveryRoom(this.o||{}))}
-  retry(){this.qi=0;this.score=0;this.seed=(this.seed+0x9e3779b9)>>>0;this.deck=buildAssess(this.seed);this.run=BB.assessLog.startRun();this.beginQ()}
+  retry(){this.qi=0;this.score=0;this.seed=(this.seed+0x9e3779b9)>>>0;this.deck=buildAssess(this.seed,{read:BB.readAloudOn&&BB.readAloudOn()?2:0});this.run=BB.assessLog.startRun();this.beginQ()}
   pick(choice){if(this.state!=='q'&&this.state!=='hear')return;const Q=this.Q;let ok=false;
     if(Q.kind==='choice'||Q.kind==='hearPick')ok=choice===Q.ans;
     this.picked=choice;this.grade(ok,String(choice))}
-  override(){if(this.fp){this.fp.override();return}
+  override(){if(this.fp){this.fp.override();return}if(this.ra){this.ra.finish(true,true);return}
     if(this.state==='q'||this.state==='hear'||this.state==='follow')this.grade(true,'manual-override',{manual:1})}
   update(dt){if(BB.keys.includes(' '))this.override();
     if(this.state==='intro'&&BB.t>this.voEnd)this.beginQ();
     if(this.state==='hear'&&BB.t>(this.hearEnd||0)){this.state='q';this.st=BB.t}
     if(this.fp)this.fp.update(dt);
-    if(BB.debug&&(this.state==='q'||this.state==='follow'||this.state==='hear')&&BB.t-this.st>1.2&&!this._auto){this._auto=1;setTimeout(()=>{this._auto=0;if(BB.scene===this)this.override()},400)}}
+    if(this.ra)this.ra.update(dt);
+    if(BB.debug&&(this.state==='q'||this.state==='follow'||this.state==='hear'||this.state==='read')&&BB.t-this.st>1.2&&!this._auto){this._auto=1;setTimeout(()=>{this._auto=0;if(BB.scene===this)this.override()},400)}}
   drawBanner(){/* v14.5.28: bar is centered on the 1920×1080 stage; title + score are centered in the well */
     const bw=1480,bh=110,bx=(W-bw)/2,by=40,mid=by+16+(bh-32)/2;
     BB.panel(bx,by,bw,bh,28);
@@ -236,6 +317,7 @@ class AssessRoom{constructor(o={}){this.o=o}
       /* v14.5.18: cream/gold lettering on the dark teal cream-button face (was near-black #19191f — unreadable) */
       /* v14.5.21: removed spoiler/hint sub-labels under each choice (e.g. 'that is forte', 'not about speed') */
       BB.text(c.lab,x+bw/2,530,c.lab.length>12?32:44,'#ffe9a0',{font:'Rammetto One',stroke:6,strokeCol:'#1a1a1a',maxW:bw-24})})}
+  drawRead(){this.ra.draw(W/2);if(this.ra.state==='run')BB.button(W/2+520,974,330,70,'MANUAL OVERRIDE',{style:'cream',size:22,id:'asrov',onClick:()=>this.override()})}
   drawHearPick(){const Q=this.Q;
     /* audio-first: options stay up while the drum plays — never draw the target Q.seq, never highlight the answer. Target notation only after a correct grade. */
     const listening=this.state==='hear',n=Q.choices.length,C=R.CHOICE,bw=C.bw,bh=C.bh,gap=C.gap,tot=n*bw+(n-1)*gap,x0=W/2-tot/2,y=C.y;
@@ -250,7 +332,7 @@ class AssessRoom{constructor(o={}){this.o=o}
     /* v14.5.27: keep Sprocket off the result panel so he cannot overlap it */
     if(this.state!=='end'){BB.contactShadow(220,980,110,.45);BB.sprite&&BB.sprite('sprocket',220,980,360,{squash:BB.isTalking&&BB.isTalking('sprocket')?Math.sin(BB.t*16)*.015:0})}
     if(this.state==='intro'){BB.panel(260,200,1400,560,40);BB.text('CHECKPOINT',W/2,300,72,'#fff',{font:'Rammetto One',stroke:10});
-      BB.text(TOTAL+' checks: steady beat · piano · andante · allegro · 4 rhythm matches.',W/2,390,32,COL.yellow,{stroke:5,maxW:1200});
+      {const nr=(this.deck||[]).filter(q=>q.kind==='readAloud').length;BB.text(TOTAL+' checks: steady beat · piano · andante · allegro · '+(nr?(4-nr)+' rhythm matches · '+nr+' read-alouds.':'4 rhythm matches.'),W/2,390,32,COL.yellow,{stroke:5,maxW:1200})}
       BB.text('Get '+PASS+' right to unlock the boss. Class answers together — not a one-kid test.',W/2,450,28,'#cfe8e2',{stroke:4,maxW:1200});
       BB.button(W/2-260,560,520,120,'START CHECK',{style:'green',size:48,id:'asstart',onClick:()=>this.beginQ()});return}
     this.drawBanner();this.drawProgress();
@@ -270,6 +352,7 @@ class AssessRoom{constructor(o={}){this.o=o}
     if(this.Q.kind==='follow'||this.state==='follow')this.drawFollow();
     else if(this.Q.kind==='choice')this.drawChoice();
     else if(this.Q.kind==='hearPick')this.drawHearPick();
+    else if(this.Q.kind==='readAloud'&&this.ra)this.drawRead();
     /* v14.5.28: Skip sits at the bottom center, clear of the cards, replay, and Sprocket */
     BB.button(W/2-130,974,260,70,'SKIP Q',{size:28,id:'asskip',onClick:()=>this.grade(false,'skip')});
     BB.captionBox()}}

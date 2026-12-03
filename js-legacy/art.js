@@ -214,7 +214,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         BB.glow(x, by, h * 0.05, "rgba(255,90,70,A)", 0.25 + 0.45 * bl);
         const bg = ctx.createRadialGradient(x - br * 0.35, by - br * 0.35, br * 0.1, x, by, br);
         bg.addColorStop(0, "#ffe0d8");
-        bg.addColorStop(0.35, "rgb(".concat(220 + 35 * bl | 0, ",").concat(80 + 40 * bl | 0, ",64)"));
+        bg.addColorStop(0.35, `rgb(${220 + 35 * bl | 0},${80 + 40 * bl | 0},64)`);
         bg.addColorStop(1, "#8a2018");
         ctx.fillStyle = bg;
         ctx.beginPath();
@@ -255,7 +255,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
           const [x, y] = P(w, h, 0.35 + i * 0.0443, 0.543);
           ctx.save();
           ctx.globalAlpha = (1 - d / 1.5) * 0.9;
-          BB.glow(x, y, w * 0.06, "rgba(".concat(cols[i], ",A)"), 0.9);
+          BB.glow(x, y, w * 0.06, `rgba(${cols[i]},A)`, 0.9);
           ctx.restore();
         }
         const [sx, sy] = P(w, h, 0.8, 0.035);
@@ -368,13 +368,13 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   };
   const chromeX = (x0, x1, a = 1) => {
     const G = ctx.createLinearGradient(x0, 0, x1, 0);
-    G.addColorStop(0, "rgba(58,64,70,".concat(a, ")"));
-    G.addColorStop(0.18, "rgba(150,160,168,".concat(a, ")"));
-    G.addColorStop(0.32, "rgba(250,252,253,".concat(a, ")"));
-    G.addColorStop(0.48, "rgba(170,180,188,".concat(a, ")"));
-    G.addColorStop(0.7, "rgba(96,104,112,".concat(a, ")"));
-    G.addColorStop(0.88, "rgba(196,206,214,".concat(a, ")"));
-    G.addColorStop(1, "rgba(70,76,84,".concat(a, ")"));
+    G.addColorStop(0, `rgba(58,64,70,${a})`);
+    G.addColorStop(0.18, `rgba(150,160,168,${a})`);
+    G.addColorStop(0.32, `rgba(250,252,253,${a})`);
+    G.addColorStop(0.48, `rgba(170,180,188,${a})`);
+    G.addColorStop(0.7, `rgba(96,104,112,${a})`);
+    G.addColorStop(0.88, `rgba(196,206,214,${a})`);
+    G.addColorStop(1, `rgba(70,76,84,${a})`);
     return G;
   };
   BB.pickbot = (x, base, h, swing, o = {}) => {
@@ -659,7 +659,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     const tp = () => rp(tx, ty, tw, th, H2 * 0.07);
     g.save();
     g.fillStyle = "rgba(20,8,0,.35)";
-    g.filter = "blur(".concat(H2 * 0.01, "px)");
+    g.filter = `blur(${H2 * 0.01}px)`;
     rp(tx - H2 * 0.01, ty - H2 * 0.02, tw + H2 * 0.02, H2 * 0.06, H2 * 0.03);
     g.fill();
     g.restore();
@@ -771,7 +771,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     }
     const sx = hx + hw * 0.065, sy = hy + hh * 0.14, sw = hw * 0.66, sh = hh * 0.72, br = H2 * 0.055;
     g.save();
-    g.filter = "blur(".concat(H2 * 8e-3, "px)");
+    g.filter = `blur(${H2 * 8e-3}px)`;
     g.fillStyle = "rgba(30,10,0,.5)";
     rp(sx - H2 * 0.01, sy - H2 * 2e-3, sw + H2 * 0.03, sh + H2 * 0.03, br);
     g.fill();
@@ -939,7 +939,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     const lift = o.lift || 0;
     if (!o.noShadow) {
       const k = 1 / (1 + lift / 60);
-      ctx.fillStyle = "rgba(0,0,0,".concat(0.28 * k, ")");
+      ctx.fillStyle = `rgba(0,0,0,${0.28 * k})`;
       ctx.beginPath();
       ctx.ellipse(0, lift, w * 0.4 * k, 10 * k, 0, 0, 7);
       ctx.fill();
@@ -963,7 +963,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       const hx = w * lx * 0.8, ax = fx, ay = fy - h * 0.06, dx = ax - hx, dy = ay - hipY, d = Math.hypot(dx, dy), bend = Math.sqrt(Math.max(0, LL * LL - d * d / 4));
       const kx = (hx + ax) / 2 + -dy / d * bend * -1, ky = (hipY + ay) / 2 + dx / d * bend * -1;
       const sa = o.noShadow || lift ? 0 : Math.max(0, 1 + fy / (h * 0.15));
-      if (sa) ctx.fillStyle = "rgba(0,0,0,".concat(0.25 * sa, ")");
+      if (sa) ctx.fillStyle = `rgba(0,0,0,${0.25 * sa})`;
       if (sa) {
         ctx.beginPath();
         ctx.ellipse(fx + h * 0.03, 0, h * 0.1 * (0.6 + 0.4 * sa), h * 0.025, 0, 0, 7);
@@ -1167,7 +1167,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         ctx.restore();
       }
       const g = Math.round(40 + l * 70), gg = Math.round(60 + l * 170), bb = Math.round(60 + l * 60);
-      BB.rrect(x, yy, pw, ph, 14, BB.lg(yy, yy + ph, ["rgb(".concat(g + 40, ",").concat(Math.min(255, gg + 40), ",").concat(bb + 30, ")"), "rgb(".concat(g, ",").concat(gg, ",").concat(bb, ")"), "rgb(".concat(g * 0.7 | 0, ",").concat(gg * 0.75 | 0, ",").concat(bb * 0.75 | 0, ")")]), "rgba(235,245,240,.85)", 3);
+      BB.rrect(x, yy, pw, ph, 14, BB.lg(yy, yy + ph, [`rgb(${g + 40},${Math.min(255, gg + 40)},${bb + 30})`, `rgb(${g},${gg},${bb})`, `rgb(${g * 0.7 | 0},${gg * 0.75 | 0},${bb * 0.75 | 0})`]), "rgba(235,245,240,.85)", 3);
       ctx.fillStyle = "rgba(255,255,255,.18)";
       ctx.beginPath();
       ctx.roundRect(x + 8, yy + 5, pw - 16, 12, 6);
@@ -1546,7 +1546,15 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       row("Download assess CSV", "asdl", () => BB.assessLog.download());
       row("Download assess summary", "asdls", () => BB.assessLog.downloadSummary());
     }
-    row("Open assessment", "menuassess", () => {
+    if (BB.readAloudOn) {
+      const hw = Math.floor((w - pad * 2 - 16) / 2);
+      BB.menuRow(x + pad, yy, hw, 52, "Open assessment", "menuassess", () => {
+        BB.caption = null;
+        BB.go(new BB.AssessRoom());
+      }, { size: 28, chevron: 1 });
+      BB.menuRow(x + pad + hw + 16, yy, hw, 52, "Read aloud: " + (BB.readAloudOn() ? "ON" : "OFF"), "raon", () => BB.toggleReadAloud(), { size: 28, accent: BB.readAloudOn() ? 1 : 0 });
+      yy += 54;
+    } else row("Open assessment", "menuassess", () => {
       BB.caption = null;
       BB.go(new BB.AssessRoom());
     }, { chevron: 1 });
@@ -1677,8 +1685,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     ctx.translate(x, y);
     ctx.scale(1, 0.16);
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rw);
-    g.addColorStop(0, "rgba(10,5,2,".concat(a, ")"));
-    g.addColorStop(0.6, "rgba(10,5,2,".concat(a * 0.5, ")"));
+    g.addColorStop(0, `rgba(10,5,2,${a})`);
+    g.addColorStop(0.6, `rgba(10,5,2,${a * 0.5})`);
     g.addColorStop(1, "rgba(10,5,2,0)");
     ctx.fillStyle = g;
     ctx.fillRect(-rw, -rw, 2 * rw, 2 * rw);
@@ -1815,7 +1823,7 @@ BB.LoudCal = class {
       BB.text("8 SOFT claps (piano), then 8 LOUD claps (forte)", cx, y + 200, 32, "#cfe", { stroke: 4, maxW: pw - 80 });
     } else if (done) {
       BB.text(this.ok ? "Got it! Soft and loud saved." : "Hmm, the loud claps need to be much louder.", cx, y + 130, 38, this.ok ? COL.green : "#ff9c8a", { stroke: 5, maxW: pw - 60 });
-      BB.text("soft claps heard: ".concat(this.soft.length, "   loud claps heard: ").concat(this.loud.length), cx, y + 200, 30, "#cfe", {});
+      BB.text(`soft claps heard: ${this.soft.length}   loud claps heard: ${this.loud.length}`, cx, y + 200, 30, "#cfe", {});
       if (!this.ok) {
         BB.button(cx - 260, y + ph - 130, 240, 80, "TRY AGAIN", { style: "green", size: 34, id: "lcretry", onClick: () => this.retry() });
         BB.button(cx + 20, y + ph - 130, 240, 80, "Skip", { size: 34, id: "lcskip2", onClick: () => this.skip() });
@@ -1834,7 +1842,7 @@ BB.LoudCal = class {
       } else if (this.ph === "prep") BB.text("get ready...", cx, y + 225, 40, "rgba(255,255,255,.8)", {});
       else BB.beatPills(cx, y + 235, lit, { pw: 70, gap: 18 });
       const a = this[this.kind] || [];
-      BB.text("".concat(soft ? "soft" : "loud", " claps: ").concat(a.length, " / 8"), cx - 335, y + ph - 80, 34, a.length && this.pop && t - this.pop < 0.3 ? COL.green : "#fff", { stroke: 4 });
+      BB.text(`${soft ? "soft" : "loud"} claps: ${a.length} / 8`, cx - 335, y + ph - 80, 34, a.length && this.pop && t - this.pop < 0.3 ? COL.green : "#fff", { stroke: 4 });
       BB.micMeter(cx - 130, y + ph - 148, { band: soft ? "soft" : "loud" });
       BB.button(x + pw - 190, y + ph - 112, 150, 60, "Skip", { size: 28, id: "lcskip", onClick: () => this.skip() });
     }

@@ -8,10 +8,10 @@ const shell=read('js/shell.js'),eng=read('js/engine.js'),art=read('js/art.js');
 let fails=0;const ok=(c,m)=>{if(!c){fails++;console.error('FAIL',m)}else console.log('ok',m)};
 
 const ver=JSON.parse(read('version.json'));
-ok(ver.version==='v14.5.30'&&ver.build==='1794301530','version.json is v14.5.30 / 1794301530');
-ok(/BB\.VERSION='v14.5.30'/.test(eng),'BB.VERSION synced');
-ok((read('index.html').match(/1794301530/g)||[]).length>=2,'index.html build synced');
-ok(/bb-1794301530/.test(read('sw.js')),'sw cache bumped so devices fetch the new logo');
+ok(ver.version==='v14.5.31'&&ver.build==='1794301531','version.json is v14.5.31 / 1794301531');
+ok(/BB\.VERSION='v14.5.31'/.test(eng),'BB.VERSION synced');
+ok((read('index.html').match(/1794301531/g)||[]).length>=2,'index.html build synced');
+ok(/bb-1794301531/.test(read('sw.js')),'sw cache bumped so devices fetch the new logo');
 ok(/assets\/v2\/logo\.webp/.test(read('sw.js'))&&/assets\/v2\/logo\.png/.test(read('sw.js')),'sw.js still precaches logo.webp and logo.png');
 
 ok(/\['logo','webp'\]/.test(art),'title logo loads the webp asset (png fallback on error)');

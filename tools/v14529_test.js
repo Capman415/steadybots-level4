@@ -9,11 +9,11 @@ const lbl=read('js/rooms/label.js'),eng=read('js/engine.js');
 let fails=0;const ok=(c,m)=>{if(!c){fails++;console.error('FAIL',m)}else console.log('ok',m)};
 
 const ver=JSON.parse(read('version.json'));
-ok(ver.version==='v14.5.30'&&ver.build==='1794301530','version.json is v14.5.30 / 1794301530');
-ok(/BB\.VERSION='v14.5.30'/.test(eng),'BB.VERSION synced');
-ok((read('index.html').match(/1794301530/g)||[]).length>=2,'index.html build synced');
-ok(/bb-1794301530/.test(read('sw.js')),'sw cache bumped');
-ok(/BB\.VERSION\s*=\s*['\"]v14.5.30['\"]/.test(read('js-legacy/engine.js')),'js-legacy engine version synced');
+ok(ver.version==='v14.5.31'&&ver.build==='1794301531','version.json is v14.5.31 / 1794301531');
+ok(/BB\.VERSION='v14.5.31'/.test(eng),'BB.VERSION synced');
+ok((read('index.html').match(/1794301531/g)||[]).length>=2,'index.html build synced');
+ok(/bb-1794301531/.test(read('sw.js')),'sw cache bumped');
+ok(/BB\.VERSION\s*=\s*['\"]v14.5.31['\"]/.test(read('js-legacy/engine.js')),'js-legacy engine version synced');
 
 // ----- LABEL ROOM sign -----
 const bake=lbl.slice(lbl.indexOf('bake()'), lbl.indexOf('// beat clock'));

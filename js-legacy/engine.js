@@ -55,7 +55,7 @@ BB.withCtx = (g, fn) => {
     BB.ctx = o;
   }
 };
-BB.VERSION = "v14.5.30";
+BB.VERSION = "v14.5.31";
 BB.GRADES = ["K", "1", "2", "3", "4", "5", "6"];
 (() => {
   let g = "2";
@@ -276,7 +276,7 @@ const BTN_INK = {
 };
 BB.btnText = (t, x, y, s, st, font = "Lilita One", sub) => {
   let k = BTN_INK[st] || BTN_INK.cream;
-  ctx.font = "".concat(s, "px '").concat(font, "'");
+  ctx.font = `${s}px '${font}'`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
@@ -303,7 +303,7 @@ BB.logoText = (t, cx, cy, s, o = {}) => {
   const key = t + s + (o.face || "") + (o.maxW || 0) + (o.matte ? "m" : "");
   let c = LT[key];
   if (!c) {
-    const f = "".concat(s, "px '").concat(o.font || "Rammetto One", "'"), m = document.createElement("canvas").getContext("2d");
+    const f = `${s}px '${o.font || "Rammetto One"}'`, m = document.createElement("canvas").getContext("2d");
     m.font = f;
     let tw = m.measureText(t).width;
     const sc = o.maxW && tw + s * 0.4 > o.maxW ? o.maxW / (tw + s * 0.4) : 1;
@@ -349,7 +349,7 @@ BB.logoText = (t, cx, cy, s, o = {}) => {
     g.fillStyle = fg;
     g.fillText(t, X - s * 0.01, Y - s * 0.01);
     const gl = g.createLinearGradient(0, Y - s * 0.45, 0, Y);
-    gl.addColorStop(0, "rgba(255,255,255,".concat(o.matte ? 0.14 : 0.75, ")"));
+    gl.addColorStop(0, `rgba(255,255,255,${o.matte ? 0.14 : 0.75})`);
     gl.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = gl;
     g.fillRect(0, Y - s * 0.5, c.width / sc, s * (o.matte ? 0.18 : 0.32));
@@ -404,11 +404,11 @@ BB.rrect = (x, y, w, h, r, fill, stroke, lw) => {
   }
 };
 BB.measure = (t, s, f = "Lilita One") => {
-  ctx.font = "".concat(s, "px '").concat(f, "'");
+  ctx.font = `${s}px '${f}'`;
   return ctx.measureText(t).width;
 };
 BB.ctext = (t, x, y, s, fill, font = "Rammetto One") => {
-  ctx.font = "".concat(s, "px '").concat(font, "'");
+  ctx.font = `${s}px '${font}'`;
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   const m = ctx.measureText(t);
@@ -416,14 +416,14 @@ BB.ctext = (t, x, y, s, fill, font = "Rammetto One") => {
   ctx.fillText(t, x + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
 };
 BB.text = (t, x, y, s, fill, o = {}) => {
-  ctx.font = "".concat(s, "px '").concat(o.font || "Lilita One", "'");
+  ctx.font = `${s}px '${o.font || "Lilita One"}'`;
   ctx.textAlign = o.align || "center";
   ctx.textBaseline = "middle";
   if (o.maxW) {
     const m = ctx.measureText(t).width;
     if (m > o.maxW) {
       s = s * o.maxW / m;
-      ctx.font = "".concat(s, "px '").concat(o.font || "Lilita One", "'");
+      ctx.font = `${s}px '${o.font || "Lilita One"}'`;
     }
   }
   if (o.stroke) {
@@ -611,13 +611,13 @@ let shakeAmt = 0;
 BB.shake = (a) => shakeAmt = Math.min(6, Math.max(shakeAmt, a));
 function silentAC() {
   const t0 = performance.now(), node = () => new Proxy(function() {
-  }, { get: (o, k) => k === "connect" ? (() => node()) : k === "gain" || k === "frequency" || k === "Q" || k === "detune" || k === "playbackRate" || k === "offset" ? { value: 0, setValueAtTime() {
+  }, { get: (o, k) => k === "connect" ? () => node() : k === "gain" || k === "frequency" || k === "Q" || k === "detune" || k === "playbackRate" || k === "offset" ? { value: 0, setValueAtTime() {
   }, linearRampToValueAtTime() {
   }, exponentialRampToValueAtTime() {
   }, setTargetAtTime() {
   }, cancelScheduledValues() {
-  } } : (() => node()), set: () => true });
-  return new Proxy({}, { get: (o, k) => k === "currentTime" ? (performance.now() - t0) / 1e3 : k === "state" ? "running" : k === "sampleRate" ? 44100 : k === "destination" ? node() : k === "resume" || k === "suspend" || k === "close" ? (() => Promise.resolve()) : k === "decodeAudioData" ? (() => Promise.reject(new Error("no audio"))) : k === "createBuffer" ? ((c, n, r) => ({ getChannelData: () => new Float32Array(n), length: n, sampleRate: r, duration: n / r })) : k === "outputLatency" || k === "baseLatency" ? 0 : (() => node()) });
+  } } : () => node(), set: () => true });
+  return new Proxy({}, { get: (o, k) => k === "currentTime" ? (performance.now() - t0) / 1e3 : k === "state" ? "running" : k === "sampleRate" ? 44100 : k === "destination" ? node() : k === "resume" || k === "suspend" || k === "close" ? () => Promise.resolve() : k === "decodeAudioData" ? () => Promise.reject(new Error("no audio")) : k === "createBuffer" ? (c, n, r) => ({ getChannelData: () => new Float32Array(n), length: n, sampleRate: r, duration: n / r }) : k === "outputLatency" || k === "baseLatency" ? 0 : () => node() });
 }
 const AC = window.AudioContext || window.webkitAudioContext;
 let ac;

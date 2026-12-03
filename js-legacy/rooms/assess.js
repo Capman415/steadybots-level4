@@ -84,6 +84,11 @@
       { id: "allegro-v2", prompt: "ALLEGRO is a tempo that is\u2026", choices: [{ k: "fast", lab: "FAST / lively" }, { k: "slow", lab: "SLOW / dragging" }, { k: "soft", lab: "SOFT" }], ans: "fast" },
       { id: "allegro-v3", prompt: "If the music says ALLEGRO, you should play\u2026", choices: [{ k: "fast", lab: "FAST / lively" }, { k: "loud", lab: "LOUD only" }, { k: "walk", lab: "WALKING pace" }], ans: "fast" }
     ],
+    read: [
+      { id: "read-v1", prompt: "READ IT ALOUD: say this rhythm after the 4 clicks!" },
+      { id: "read-v2", prompt: "Use your VOICE: read the rhythm after the count-in." },
+      { id: "read-v3", prompt: "Say the rhythm out loud \u2014 wait for the 4 clicks first." }
+    ],
     hear: [
       { id: "hear-v1", prompt: "Listen, then tap the matching rhythm." },
       { id: "hear-v2", prompt: "Which rhythm did you hear?" },
@@ -110,7 +115,8 @@
   function pick(a, rnd) {
     return a[Math.floor(rnd() * a.length)];
   }
-  function buildAssess(seed) {
+  const READ_NEED = 0.75, READ_POOL = POOL.filter((p) => p.seq.every((k) => "qesr".indexOf(k) >= 0) && p.seq.some((k) => k !== "r"));
+  function buildAssess(seed, opts) {
     const rnd = mulberry32(seed >>> 0 || 1), qs = [];
     const fv = pick(WORDINGS.follow, rnd);
     qs.push({ id: "as_pulse", topic: "steady-beat", room: "assess", kind: "follow", prompt: fv.prompt, variantId: fv.id, bpm: 92, countIn: 4, practice: 4, n: 8, need: 0.625 });
@@ -121,9 +127,9 @@
     const targets = shuf(POOL, rnd).slice(0, 4);
     targets.forEach((tgt, i) => {
       const others = shuf(POOL.filter((p) => p.id !== tgt.id), rnd).slice(0, 2);
-      const opts = shuf([tgt, ...others], rnd);
-      const labs = opts.map((p) => p.seq.join(","));
-      if (new Set(labs).size !== opts.length) throw new Error("duplicate hear choices");
+      const opts2 = shuf([tgt, ...others], rnd);
+      const labs = opts2.map((p) => p.seq.join(","));
+      if (new Set(labs).size !== opts2.length) throw new Error("duplicate hear choices");
       const pv = pick(WORDINGS.hear, rnd);
       qs.push({
         id: "as_hear" + (i + 1),
@@ -135,15 +141,40 @@
         variantId: pv.id,
         seq: tgt.seq,
         rhythmId: tgt.id,
-        choices: opts.map((p) => ({ k: p.id, lab: p.seq })),
+        choices: opts2.map((p) => ({ k: p.id, lab: p.seq })),
         ans: tgt.id
       });
     });
+    if (opts && opts.read) {
+      const n = Math.max(1, Math.min(2, opts.read | 0 || 2)), keep = new Set(qs.filter((q) => q.kind === "hearPick").slice(0, 4 - n).map((q) => q.rhythmId));
+      const plain = shuf(READ_POOL.filter((p) => !keep.has(p.id) && p.seq.indexOf("s") < 0), rnd), tika = shuf(READ_POOL.filter((p) => !keep.has(p.id) && p.seq.indexOf("s") >= 0), rnd);
+      const picks = n === 1 ? [tika[0]] : [plain[0], tika[0]];
+      qs.splice(qs.length - n, n, ...picks.map((tgt, i) => {
+        const v = pick(WORDINGS.read, rnd);
+        return { id: "as_read" + (i + 1), topic: "read-aloud", room: "assess", kind: "readAloud", bpm: 92, countIn: 4, prompt: v.prompt, variantId: v.id, seq: tgt.seq, rhythmId: tgt.id, need: READ_NEED };
+      }));
+    }
     return qs;
   }
   BB.buildAssess = buildAssess;
   BB._rhythmPool = POOL;
   BB._assessWordings = WORDINGS;
+  BB._readPool = READ_POOL;
+  BB.readAloudOn = () => {
+    try {
+      const q = new URLSearchParams(location.search).get("read");
+      if (q === "1" || q === "0") return q === "1";
+      return localStorage.getItem("bb_readaloud") === "1";
+    } catch (e) {
+      return false;
+    }
+  };
+  BB.toggleReadAloud = () => {
+    try {
+      localStorage.setItem("bb_readaloud", BB.readAloudOn() ? "0" : "1");
+    } catch (e) {
+    }
+  };
   {
     const KEY = "bb_assess2", SKEY = "bb_assess_sess", CAP = 2e3, T0 = 17e9;
     const ld = (k, d) => {
@@ -217,7 +248,34 @@
         var _a, _b, _c;
         try {
           const i = curRun(), S = sess[i], ms = (v) => v == null || v === "" || isNaN(+v) ? "" : Math.round(+v * 1e3);
-          ev.push([Math.round(Date.now() / 100) - T0, i, o.qid || "", o.room || o.topic || "", o.ok ? 1 : 0, o.choice || "", ms(o.ms), BB.VERSION || "", (_a = o.i) != null ? _a : "", o.topic || "", (_b = o.matched) != null ? _b : "", (_c = o.expected) != null ? _c : "", ms(o.thrEarly), ms(o.thrLate), o.manual ? 1 : 0, o.offs || "", o.rhythmId || "", o.variantId || ""]);
+          ev.push([
+            Math.round(Date.now() / 100) - T0,
+            i,
+            o.qid || "",
+            o.room || o.topic || "",
+            o.ok ? 1 : 0,
+            o.choice || "",
+            ms(o.ms),
+            BB.VERSION || "",
+            (_a = o.i) != null ? _a : "",
+            o.topic || "",
+            (_b = o.matched) != null ? _b : "",
+            (_c = o.expected) != null ? _c : "",
+            ms(o.thrEarly),
+            ms(o.thrLate),
+            o.manual ? 1 : 0,
+            o.offs || "",
+            o.rhythmId || "",
+            o.variantId || "",
+            /* v14.5.31 read-aloud evidence (numbers only): beat marks G/R, reasons, syllables heard, extras, vowel info, stars */
+            o.read ? o.read.beats.map((b) => b.ok ? "G" : "R").join("") : "",
+            o.read ? o.read.beats.map((b) => b.why || "ok").join("|") : "",
+            o.read ? o.read.heard : "",
+            o.read ? o.read.extra : "",
+            o.read && o.read.vowelN ? o.read.vowelOk + "/" + o.read.vowelN : "",
+            o.read ? o.read.stars : "",
+            o.read ? o.read.latMs + " " + o.read.latSrc : ""
+          ]);
           if (ev.length > CAP) ev.splice(0, ev.length - CAP);
           S.total++;
           if (o.ok) S.correct++;
@@ -235,9 +293,10 @@
       },
       csv() {
         save();
-        return "session_id,date,day,class,grade,timestamp,q_id,room,topic,correct,choice,offset_ms,matched,expected,thr_early_ms,thr_late_ms,manual,offsets_ms,app_version,beat_index,rhythm_id,variant_id\n" + ev.map((r) => {
+        return "session_id,date,day,class,grade,timestamp,q_id,room,topic,correct,choice,offset_ms,matched,expected,thr_early_ms,thr_late_ms,manual,offsets_ms,app_version,beat_index,rhythm_id,variant_id,read_beats,read_reasons,read_heard,read_extra,read_vowel_info,read_stars,read_latency_ms\n" + ev.map((r) => {
+          var _a, _b, _c, _d, _e, _f, _g;
           const S = sess[r[1]] || {};
-          return [S.id || "", S.date || "", S.day || "", S.cls || "", S.grade || "", r[0] ? new Date((r[0] + T0) * 100).toISOString() : "", r[2], r[3], r[9] || "", r[4], r[5], r[6], r[10], r[11], r[12], r[13], r[14], r[15], r[7], r[8], r[16] || "", r[17] || ""].map(qcsv).join(",");
+          return [S.id || "", S.date || "", S.day || "", S.cls || "", S.grade || "", r[0] ? new Date((r[0] + T0) * 100).toISOString() : "", r[2], r[3], r[9] || "", r[4], r[5], r[6], r[10], r[11], r[12], r[13], r[14], r[15], r[7], r[8], r[16] || "", r[17] || "", (_a = r[18]) != null ? _a : "", (_b = r[19]) != null ? _b : "", (_c = r[20]) != null ? _c : "", (_d = r[21]) != null ? _d : "", (_e = r[22]) != null ? _e : "", (_f = r[23]) != null ? _f : "", (_g = r[24]) != null ? _g : ""].map(qcsv).join(",");
         }).join("\n");
       },
       summaryCsv() {
@@ -408,12 +467,165 @@
       BB.text("Clap with the lights \u2014 8 steady ta beats.", cx, y + 130, 24, "#cfe8e2", { stroke: 4 });
     }
   }
+  const RA_WHY = { early: "a bit early", late: "a bit late", missed: "missed one", "extra sound": "extra sound", "talked in rest": "shh \u2014 rest!" };
+  class ReadAloudQ {
+    constructor(o = {}) {
+      this.seq = o.seq;
+      this.bpm = o.bpm || 92;
+      this.spb = 60 / this.bpm;
+      this.countIn = o.countIn || 4;
+      this.need = o.need || READ_NEED;
+      this.onDone = o.onDone;
+      this.tol = BB.assessTol(this.spb);
+      this.lat = window.GroupGate && GroupGate.lat || 0;
+      this.done = false;
+      this.res = null;
+      this.next = 0;
+      this.live = !!(window.ReadAloud && BB.mic && BB.mic.ok && !o.noMic && ReadAloud.Live.start());
+      this.state = this.live ? "run" : "nomic";
+      this.t0 = BB.ac.currentTime + 0.7 + this.countIn * this.spb;
+      BB.groove && BB.groove.stop();
+      BB.mic && BB.mic.take && BB.mic.take();
+    }
+    beatNowV() {
+      return (BB.ac.currentTime - (BB.visLat ? BB.visLat() : 0) - this.t0) / this.spb;
+    }
+    update(dt) {
+      if (this.done) return;
+      const ac = BB.ac, spb = this.spb;
+      if (this.state === "run") {
+        while (this.next < this.countIn) {
+          const t = this.t0 - (this.countIn - this.next) * spb;
+          if (t > ac.currentTime + 0.12) break;
+          BB.sfx.tick(t, this.next === 0, 0.9);
+          this.next++;
+        }
+        const b = (ac.currentTime - this.t0) / spb;
+        BB.listening = b > -0.5 && b < this.seq.length + 0.3 ? 2 : 0;
+        BB.mic && BB.mic.take && BB.mic.take();
+        if (ac.currentTime > this.t0 + this.seq.length * spb + 0.45 + this.lat) this.scoreNow();
+      }
+      if (this.state === "result" && BB.t > this.resEnd) this.finish(false);
+    }
+    scoreNow() {
+      const L = window.ReadAloud && ReadAloud.Live, F = L && L.frames();
+      L && L.stop();
+      BB.listening = 0;
+      let r = null;
+      try {
+        if (F && F.t.length > 20) {
+          const tl = ReadAloud.Core.tickLat(F, [...Array(this.countIn)].map((_, i) => this.t0 - (this.countIn - i) * this.spb));
+          if (tl) {
+            this.lat = tl.lat;
+            this.latSrc = "clicks";
+          } else this.latSrc = "groupgate";
+          r = ReadAloud.Core.score(F, { t0: this.t0, spb: this.spb, seq: this.seq, tol: this.tol, lat: this.lat });
+          r.latMs = Math.round(this.lat * 1e3);
+          r.latSrc = this.latSrc;
+        }
+      } catch (e) {
+        r = null;
+      }
+      if (!r) {
+        this.state = "nomic";
+        return;
+      }
+      this.setResult(r);
+    }
+    setResult(r) {
+      this.res = r;
+      this.state = "result";
+      this.resEnd = BB.t + 3.6;
+      const good = r.frac >= this.need;
+      BB.sfx[good ? "ding" : "wobble"] && BB.sfx[good ? "ding" : "wobble"]();
+    }
+    finish(manual, mok) {
+      if (this.done) return;
+      this.done = true;
+      window.ReadAloud && ReadAloud.Live.stop();
+      BB.listening = 0;
+      const r = this.res;
+      if (manual || !r) {
+        this.onDone && this.onDone({ ok: !!mok, manual: true, matched: "", expected: "", offs: "", thrEarly: this.tol.early, thrLate: this.tol.late, read: null });
+        return;
+      }
+      this.onDone && this.onDone({
+        ok: r.frac >= this.need,
+        manual: false,
+        matched: r.matched,
+        expected: r.expected,
+        thrEarly: this.tol.early,
+        thrLate: this.tol.late,
+        read: r,
+        offs: r.exp.map((e) => e.hit ? Math.round(e.off * 1e3) : "").join("|")
+      });
+    }
+    star(x, y, R0, on) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? R0 * 0.45 : R0;
+        ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fillStyle = on ? "#ffd23a" : "rgba(255,255,255,.14)";
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = on ? "#7a4a00" : "rgba(255,255,255,.35)";
+      ctx.stroke();
+      ctx.restore();
+    }
+    draw(cx) {
+      const seq = this.seq, L = seq.length, bw = 1180, bh = 300, x = cx - bw / 2, y = 375, C = R.CHOICE, inX = x + C.pad + C.side, beatW = (bw - 2 * (C.pad + C.side)) / L;
+      BB.rrect(x, y, bw, bh, 28, "#f7f0dc", "#3a2a12", 4);
+      R.rhythmCard(x, y, bw, bh, seq, { ink: "#19191f", s: R.choiceScale({ bw }) });
+      const ph = this.state, bn = this.beatNowV(), ly = y + bh + 22;
+      for (let i = 0; i < L; i++) {
+        const bx = inX + i * beatW + 8, w = beatW - 16;
+        let col = "rgba(255,255,255,.18)";
+        if (ph === "run" && bn >= 0 && Math.floor(bn) === i) col = COL.yellow;
+        if (ph === "result") {
+          const b = this.res.beats[i];
+          col = b.ok ? COL.green : "#ff6a5a";
+        }
+        BB.rrect(bx, ly, w, 34, 17, col, "#fff", 2);
+        if (ph === "result") {
+          const b = this.res.beats[i];
+          BB.text(b.ok ? "\u2713" : RA_WHY[b.why] || "try again", bx + w / 2, ly + 70, b.ok ? 40 : 28, b.ok ? COL.green : "#ffb0a6", { font: "Rammetto One", stroke: 5, maxW: w });
+        }
+      }
+      let msg = "", mc = COL.yellow;
+      if (ph === "run") {
+        if (bn < -this.countIn + 0) msg = "Get ready\u2026";
+        else if (bn < 0) msg = "Get ready\u2026 " + Math.max(1, Math.ceil(-bn));
+        else if (bn < L) msg = "READ IT OUT LOUD!", mc = COL.green;
+        else msg = "Listening\u2026";
+      }
+      if (msg) BB.text(msg, cx, y - 42, 40, mc, { font: "Rammetto One", stroke: 7 });
+      if (ph === "run") BB.text("Wait for 4 clicks, then say it \u2014 the clicks stop so the mic can hear you.", cx, ly + 90, 24, "#cfe8e2", { stroke: 4, maxW: 1500 });
+      if (ph === "result") {
+        const r = this.res;
+        for (let i = 0; i < 3; i++) this.star(cx - 110 + i * 110, ly + 142, 40, i < r.stars);
+        BB.text(r.frac >= 1 ? "PERFECT READING!" : r.frac >= this.need ? "GREAT READING!" : "Almost \u2014 keep practicing!", cx, y - 42, 40, r.frac >= this.need ? COL.green : COL.yellow, { font: "Rammetto One", stroke: 7 });
+        let note = "";
+        if (r.heard === 0 && r.nonVoice >= 2) note = "That sounded like claps \u2014 use your VOICE!";
+        else if (r.heard === 0) note = "I didn't hear any words \u2014 try a bit louder!";
+        else if (r.vowelN) note = "Word check (info only): ta / ti sounds " + r.vowelOk + " of " + r.vowelN;
+        if (note) BB.text(note, cx, ly + 208, 24, "#cfe8e2", { stroke: 4, maxW: 1500 });
+      }
+      if (ph === "nomic") {
+        BB.text("Mic is off \u2014 teacher decides:", cx, ly + 70, 30, COL.yellow, { stroke: 5 });
+        BB.button(cx - 470, ly + 100, 440, 90, "THEY READ IT", { style: "green", size: 32, id: "asrok", onClick: () => this.finish(true, true) });
+        BB.button(cx + 30, ly + 100, 440, 90, "NOT YET", { style: "cream", size: 32, id: "asrno", onClick: () => this.finish(true, false) });
+      }
+    }
+  }
   class AssessRoom {
     constructor(o = {}) {
       this.o = o;
     }
     enter() {
-      this.howTo = { title: "CHECKPOINT", steps: ["The class answers together \u2014 not a one-kid test.", "Follow the beat, or pick the matching rhythm.", "Get enough right to unlock Static Jr.", "No mic? Use Manual Override."], words: "" };
+      this.howTo = { title: "CHECKPOINT", steps: ["The class answers together \u2014 not a one-kid test.", "Follow the beat, pick the matching rhythm, or read it aloud.", "Get enough right to unlock Static Jr.", "No mic? Use Manual Override."], words: "" };
       this.qi = 0;
       this.score = 0;
       this.state = "intro";
@@ -423,7 +635,7 @@
       this.flash = null;
       this.picked = null;
       this.seed = this.o && this.o.seed != null ? this.o.seed >>> 0 : (Date.now() ^ (Math.random() * 1e9 | 0)) >>> 0;
-      this.deck = buildAssess(this.seed);
+      this.deck = buildAssess(this.seed, { read: BB.readAloudOn && BB.readAloudOn() ? 2 : 0 });
       this.run = BB.assessLog.startRun();
       BB.groove && BB.groove.start(96, "pack");
       BB.mic && BB.mic.take && BB.mic.take();
@@ -434,10 +646,16 @@
     exit() {
       this.cb = null;
       this.fp = null;
+      if (this.ra) {
+        this.ra.done = true;
+        this.ra = null;
+      }
+      window.ReadAloud && ReadAloud.Live.stop();
     }
     beginQ() {
       this.cb = null;
       this.fp = null;
+      this.ra = null;
       this.picked = null;
       this.flash = null;
       this.hearPlayed = 0;
@@ -445,6 +663,7 @@
       this.st = BB.t;
       this.Q = this.deck[this.qi];
       if (this.Q.kind === "follow") this.startFollow();
+      if (this.Q.kind === "readAloud") this.startRead();
       if (this.Q.kind === "hearPick") {
         this.state = "hear";
         this.st = BB.t;
@@ -466,6 +685,17 @@
       this.fp = new FollowPulse({ bpm: Q.bpm, n: Q.n, countIn: Q.countIn, practice: Q.practice, need: Q.need, onDone: (r) => this.followDone(r) });
       this.state = "follow";
     }
+    startRead() {
+      const Q = this.Q;
+      this.ra = new ReadAloudQ({ seq: Q.seq, bpm: Q.bpm, countIn: Q.countIn, need: Q.need, onDone: (r) => this.readDone(r) });
+      this.state = "read";
+    }
+    readDone(r) {
+      this.ra = null;
+      BB.groove && BB.groove.start(96, "pack");
+      const rd = r.read;
+      this.grade(r.ok, r.manual ? "manual-override" : "read:" + rd.okBeats + "/" + rd.nBeats, { matched: r.matched, expected: r.expected, offs: r.offs, thrEarly: r.thrEarly, thrLate: r.thrLate, manual: r.manual, ms: null, read: rd });
+    }
     followDone(r) {
       this.fp = null;
       this.grade(r.ok, r.manual ? "manual-override" : "follow:" + r.matched + "/" + r.expected, {
@@ -480,6 +710,13 @@
     }
     grade(ok, choice, perf) {
       if (this.state === "graded" || this.state === "end") return;
+      if (this.ra) {
+        this.ra.done = true;
+        this.ra = null;
+        window.ReadAloud && ReadAloud.Live.stop();
+        BB.listening = 0;
+        BB.groove && BB.groove.start(96, "pack");
+      }
       this.state = "graded";
       this.st = BB.t;
       this.lastOk = ok;
@@ -499,7 +736,8 @@
         manual: !!p.manual,
         offs: p.offs || "",
         rhythmId: Q.rhythmId || "",
-        variantId: Q.variantId || ""
+        variantId: Q.variantId || "",
+        read: p.read || null
       });
       BB.sfx[ok ? "ding" : "wobble"]();
       BB.burst(W / 2, 420, ok ? 28 : 10, { cols: ok ? ["#6ee678", "#ffe066", "#fff"] : ["#c8b49a"], kind: ok ? "star" : "dust", size: ok ? 14 : 12, speed: ok ? 700 : 200 });
@@ -535,7 +773,7 @@
       this.qi = 0;
       this.score = 0;
       this.seed = this.seed + 2654435769 >>> 0;
-      this.deck = buildAssess(this.seed);
+      this.deck = buildAssess(this.seed, { read: BB.readAloudOn && BB.readAloudOn() ? 2 : 0 });
       this.run = BB.assessLog.startRun();
       this.beginQ();
     }
@@ -552,6 +790,10 @@
         this.fp.override();
         return;
       }
+      if (this.ra) {
+        this.ra.finish(true, true);
+        return;
+      }
       if (this.state === "q" || this.state === "hear" || this.state === "follow") this.grade(true, "manual-override", { manual: 1 });
     }
     update(dt) {
@@ -562,7 +804,8 @@
         this.st = BB.t;
       }
       if (this.fp) this.fp.update(dt);
-      if (BB.debug && (this.state === "q" || this.state === "follow" || this.state === "hear") && BB.t - this.st > 1.2 && !this._auto) {
+      if (this.ra) this.ra.update(dt);
+      if (BB.debug && (this.state === "q" || this.state === "follow" || this.state === "hear" || this.state === "read") && BB.t - this.st > 1.2 && !this._auto) {
         this._auto = 1;
         setTimeout(() => {
           this._auto = 0;
@@ -597,6 +840,10 @@
         BB.button(x, 420, bw, 220, "", { style: on ? "green" : "cream", id: "asc" + i, onClick: () => this.pick(c.k) });
         BB.text(c.lab, x + bw / 2, 530, c.lab.length > 12 ? 32 : 44, "#ffe9a0", { font: "Rammetto One", stroke: 6, strokeCol: "#1a1a1a", maxW: bw - 24 });
       });
+    }
+    drawRead() {
+      this.ra.draw(W / 2);
+      if (this.ra.state === "run") BB.button(W / 2 + 520, 974, 330, 70, "MANUAL OVERRIDE", { style: "cream", size: 22, id: "asrov", onClick: () => this.override() });
     }
     drawHearPick() {
       const Q = this.Q;
@@ -633,7 +880,10 @@
       if (this.state === "intro") {
         BB.panel(260, 200, 1400, 560, 40);
         BB.text("CHECKPOINT", W / 2, 300, 72, "#fff", { font: "Rammetto One", stroke: 10 });
-        BB.text(TOTAL + " checks: steady beat \xB7 piano \xB7 andante \xB7 allegro \xB7 4 rhythm matches.", W / 2, 390, 32, COL.yellow, { stroke: 5, maxW: 1200 });
+        {
+          const nr = (this.deck || []).filter((q) => q.kind === "readAloud").length;
+          BB.text(TOTAL + " checks: steady beat \xB7 piano \xB7 andante \xB7 allegro \xB7 " + (nr ? 4 - nr + " rhythm matches \xB7 " + nr + " read-alouds." : "4 rhythm matches."), W / 2, 390, 32, COL.yellow, { stroke: 5, maxW: 1200 });
+        }
         BB.text("Get " + PASS + " right to unlock the boss. Class answers together \u2014 not a one-kid test.", W / 2, 450, 28, "#cfe8e2", { stroke: 4, maxW: 1200 });
         BB.button(W / 2 - 260, 560, 520, 120, "START CHECK", { style: "green", size: 48, id: "asstart", onClick: () => this.beginQ() });
         return;
@@ -662,6 +912,7 @@
       if (this.Q.kind === "follow" || this.state === "follow") this.drawFollow();
       else if (this.Q.kind === "choice") this.drawChoice();
       else if (this.Q.kind === "hearPick") this.drawHearPick();
+      else if (this.Q.kind === "readAloud" && this.ra) this.drawRead();
       BB.button(W / 2 - 130, 974, 260, 70, "SKIP Q", { size: 28, id: "asskip", onClick: () => this.grade(false, "skip") });
       BB.captionBox();
     }

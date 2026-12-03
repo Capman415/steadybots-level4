@@ -359,7 +359,10 @@ BB.drawDrawerTeacher=(x,y,w,h)=>{x=Math.max(x,0);BB.drawDrawerBack(x,y,w);const 
   if(L){BB.text('Clap log  '+L.count()+' / '+L.CAP,x+pad,yy,22,BB.MENU_INK,{align:'left',font:'Lilita One'});yy+=28}
   if(L){row('Download clap log','clogdl',()=>L.download());row('Download summary','clogsum',()=>L.downloadSummary());row('Clear log','clogclr',()=>{if(window.confirm('Clear the clap log? Download it first.'))L.clear()})}
   if(BB.assessLog){row('Download assess CSV','asdl',()=>BB.assessLog.download());row('Download assess summary','asdls',()=>BB.assessLog.downloadSummary())}
-  row('Open assessment','menuassess',()=>{BB.caption=null;BB.go(new BB.AssessRoom())},{chevron:1});
+  if(BB.readAloudOn){/* v14.5.31: Read-aloud toggle shares the assessment line so the drawer keeps its height (swaps 2 rhythm matches for READ IT ALOUD cards) */
+    const hw=Math.floor((w-pad*2-16)/2);BB.menuRow(x+pad,yy,hw,52,'Open assessment','menuassess',()=>{BB.caption=null;BB.go(new BB.AssessRoom())},{size:28,chevron:1});
+    BB.menuRow(x+pad+hw+16,yy,hw,52,'Read aloud: '+(BB.readAloudOn()?'ON':'OFF'),'raon',()=>BB.toggleReadAloud(),{size:28,accent:BB.readAloudOn()?1:0});yy+=54}
+  else row('Open assessment','menuassess',()=>{BB.caption=null;BB.go(new BB.AssessRoom())},{chevron:1});
   head('Options');
   if(BB.listenMode)row('Listen rule: '+BB.listenMode.label(),'lrule',()=>BB.listenMode.cycle());
   if(BB.sceneName&&BB.sceneName()==='LabelRoom')row('Label notes','mlabel',()=>{if(BB.scene)BB.scene.teacher=true},{chevron:1});

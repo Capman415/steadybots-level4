@@ -75,10 +75,10 @@ ok(jumps.length>=4,'fight still has multiple jump/tire throws');
 ok(/DL=\(\)=>KB\('LEAN LEFT!','L',\[\[2,'junkR'\]\]/.test(d)&&/DR=\(\)=>KB\('LEAN RIGHT!','R',\[\[2,'junkL'\]\]/.test(d),'lean-left/right still dodge the opposite flying junk');
 
 const ver=JSON.parse(fs.readFileSync(path.join(__dirname,'../version.json'),'utf8'));
-ok(ver.version==='v14.5.30'&&ver.build==='1794301530','version.json is v14.5.30 / 1794301530');
-ok(/BB\.VERSION='v14\.5\.30'/.test(fs.readFileSync(path.join(__dirname,'../js/engine.js'),'utf8')),'engine version synced');
-ok((fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/1794301530/g)||[]).length>=2,'index.html build synced');
-ok(/bb-1794301530/.test(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8')),'sw cache synced');
+ok(ver.version==='v14.5.31'&&ver.build==='1794301531','version.json is v14.5.31 / 1794301531');
+ok(/BB\.VERSION='v14\.5\.31'/.test(fs.readFileSync(path.join(__dirname,'../js/engine.js'),'utf8')),'engine version synced');
+ok((fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').match(/1794301531/g)||[]).length>=2,'index.html build synced');
+ok(/bb-1794301531/.test(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8')),'sw cache synced');
 
 ok(/dead-on tread face rolling straight at the camera/.test(d),'head-on tire art kept');
 ok(/no extra hand motion/.test(d)&&/bb_sj8/.test(d)&&/sum\*\.70/.test(d)&&/SAFE_Y=200/.test(d),'prior 21–24 work kept');

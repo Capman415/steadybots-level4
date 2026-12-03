@@ -8,10 +8,10 @@ const as=read('js/rooms/assess.js'),eng=read('js/engine.js'),art=read('js/art.js
 let fails=0;const ok=(c,m)=>{if(!c){fails++;console.error('FAIL',m)}else console.log('ok',m)};
 
 const ver=JSON.parse(read('version.json'));
-ok(ver.version==='v14.5.30'&&ver.build==='1794301530','version.json is v14.5.30 / 1794301530');
-ok(/BB\.VERSION='v14.5.30'/.test(eng),'BB.VERSION synced');
-ok((read('index.html').match(/1794301530/g)||[]).length>=2,'index.html build synced');
-ok(/bb-1794301530/.test(read('sw.js')),'sw cache synced');
+ok(ver.version==='v14.5.31'&&ver.build==='1794301531','version.json is v14.5.31 / 1794301531');
+ok(/BB\.VERSION='v14.5.31'/.test(eng),'BB.VERSION synced');
+ok((read('index.html').match(/1794301531/g)||[]).length>=2,'index.html build synced');
+ok(/bb-1794301531/.test(read('sw.js')),'sw cache synced');
 
 const banner=as.slice(as.indexOf('drawBanner()'), as.indexOf('drawProgress()'));
 ok(/const bw=1480,bh=110,bx=\(W-bw\)\/2,by=40/.test(banner),'checkpoint bar is 1480×110 and horizontally centered on the stage');
